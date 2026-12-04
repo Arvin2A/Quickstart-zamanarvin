@@ -31,6 +31,11 @@ public class quickdrive extends OpMode {
     private Motor fl, fr, bl, br;
     private MecanumDrive drive;
 
+    private Limelight3A limelight3A;
+
+    private double liveTx = 0.0;
+    private double liveTy = 0.0;
+
     private boolean initializedOther = false;
     private boolean initializeLimelight = false;
     private RevIMU imu;
@@ -59,15 +64,9 @@ public class quickdrive extends OpMode {
     }
     private boolean initLimelight() {
         if (!initializeLimelight) return false;
-        Limelight3A limelight3A = hardwareMap.get(Limelight3A.class, "limelight");
+        limelight3A = hardwareMap.get(Limelight3A.class, "limelight");
         limelight3A.setPollRateHz(100);
         limelight3A.start();
-        // TODO: Vision Loop - Call inside while (opModeIsActive())
-        // 1. Grab latest frame: LLResult result = limelight3A.getLatestResult();
-        // 2. Check target: if (result != null && result.isValid()) {
-        // 3. Pull 2D offsets: double tx = result.getTx(); double ty = result.getTy();
-        // 4. Pull 3D pose: Pose3D botpose = result.getBotpose(); // Use getBotpose_MT2() for MegaTag2
-
         return true;
     }
     @Override
@@ -96,23 +95,26 @@ public class quickdrive extends OpMode {
         imu.init();
         driverOp = new GamepadEx(gamepad1);
         initializedOther = initializeLauncherAndTurretBeta();
+        initializeLimelight = initLimelight();
+
 
         telemetry.addData("early drive ctrl: ", "Initialized");
         telemetry.update();
+
+
     }
     @Override
     public void start() {runtime.reset();}
     @Override
     public void loop() {
         telemetry.addData("Status", "Run Time: " + runtime.toString());
-        telemetry.update();
         drive.driveFieldCentric(
                 driverOp.getLeftX(),
                 driverOp.getLeftY(),
                 driverOp.getRightX(),
                 imu.getRotation2d().getDegrees()
         );
-        //other
+        //other (launcher/turret/limelight)
         if (initializedOther) {
             if (gamepad1.left_bumper) {
                 intake.setPower(-1);
@@ -122,6 +124,20 @@ public class quickdrive extends OpMode {
                 intake.setPower(0);
             }
         }
+        if (initializeLimelight) {
+            LLResult result = limelight3A.getLatestResult();
+            if (!(result == null) && result.isValid()) {
+                liveTx = result.getTx();
+                liveTy = result.getTy();
+
+                //TODO: Pull 3D pose: Pose3D botpose = result.getBotpose(); // Use getBotpose_MT2() for MegaTag2
+                telemetry.addData("LIMELIGHT: TX - ", liveTx);
+                telemetry.addData("LIMELIGHT: TY - ", liveTy);
+            }
+        }
+        telemetry.update();
+
+
     }
     /*public void track(Pose currentPose, double targetX, double targetY) {
         double angleToTarget = Math.atan2(
