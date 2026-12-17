@@ -2,12 +2,16 @@ package org.firstinspires.ftc.teamcode.BioBuzz;
 
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.FLOAT;
+import com.qualcomm.robotcore.hardware.Servo;
 
+
+import com.arcrobotics.ftclib.BuildConfig;
 import com.arcrobotics.ftclib.drivebase.MecanumDrive;
 import com.arcrobotics.ftclib.gamepad.GamepadEx;
 import com.arcrobotics.ftclib.hardware.RevIMU;
 import com.arcrobotics.ftclib.hardware.motors.Motor;
 
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -17,7 +21,6 @@ import com.qualcomm.robotcore.hardware.Light;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.limelightvision.LLResult;
-
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 
@@ -28,6 +31,8 @@ public class quickdrive extends OpMode {
     private ElapsedTime runtime;
     private DcMotor launcherL, launcherR, intake;
     private DcMotorEx turret;
+
+    private Servo turretServo;
     private Motor fl, fr, bl, br;
     private MecanumDrive drive;
 
@@ -45,6 +50,11 @@ public class quickdrive extends OpMode {
     private double kP2=0.3;
 
     private final boolean otherEnabled = true;
+    private final boolean limeLightEnabled = true;
+
+    //otherEnabled must be true in order for retractTurretServo to be true
+    //you can still toggle retractTurretServo btw
+    private final boolean retractTurretServo = true && otherEnabled;
 
     private boolean initializeLauncherAndTurretBeta() {
         if (!otherEnabled) return false;
@@ -53,6 +63,7 @@ public class quickdrive extends OpMode {
         intake = hardwareMap.dcMotor.get("intake");
         turret = (DcMotorEx) hardwareMap.dcMotor.get("turret");
         turret.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
+        turretServo = hardwareMap.servo.get("turretServo");
         launcherL.setZeroPowerBehavior(FLOAT);
         launcherR.setZeroPowerBehavior(FLOAT);
         launcherL.setDirection(DcMotor.Direction.REVERSE);
@@ -62,15 +73,25 @@ public class quickdrive extends OpMode {
         turret.setZeroPowerBehavior(BRAKE);
         return true;
     }
+
+    private void resetServoFunction() {
+        if (!retractTurretServo) return;
+
+
+    }
     private boolean initLimelight() {
-        if (!initializeLimelight) return false;
+        if (!limeLightEnabled) return false;
         limelight3A = hardwareMap.get(Limelight3A.class, "limelight");
         limelight3A.setPollRateHz(100);
+        limelight3A.pipelineSwitch(0); //for now
         limelight3A.start();
         return true;
     }
     @Override
     public void init() {
+        for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) {
+            hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
+        }
         runtime = new ElapsedTime();
         fl = new Motor(hardwareMap, "frontLeft");
         fr = new Motor(hardwareMap, "frontRight");
@@ -96,6 +117,7 @@ public class quickdrive extends OpMode {
         driverOp = new GamepadEx(gamepad1);
         initializedOther = initializeLauncherAndTurretBeta();
         initializeLimelight = initLimelight();
+        resetServoFunction();
 
 
         telemetry.addData("early drive ctrl: ", "Initialized");
@@ -103,6 +125,8 @@ public class quickdrive extends OpMode {
 
 
     }
+
+
     @Override
     public void start() {runtime.reset();}
     @Override
@@ -123,6 +147,7 @@ public class quickdrive extends OpMode {
             } else {
                 intake.setPower(0);
             }
+
         }
         if (initializeLimelight) {
             LLResult result = limelight3A.getLatestResult();
